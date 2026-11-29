@@ -1,3 +1,6 @@
+#Original modelling logic written by Naoufal: the 3models (random forest, logistic regression,
+#decision tree), class weights and the grid search setup. Restructuring into functions, docstrings,
+#5-fold grouped cross-validation (StratifiedGroupKFold) and pipelines added by Daniel (AI-assisted).
 """Step 3: Data Modeling.
 
 Runs 5-fold StratifiedGroupKFold cross-validation (keeping duplicate/group
@@ -50,7 +53,7 @@ def run_lazy_predict_benchmark(
     # https://pypi.org/project/lazypredict/
     from lazypredict.Supervised import LazyClassifier
 
-    # Subsample to avoid excessive RAM usage in LazyPredict
+    #AI generated (Claude): subsample to avoid RAM crash in LazyPredict
     X_small = X_train.sample(n=sample_size, random_state=random_state)
     y_small = y_train.loc[X_small.index]
 
