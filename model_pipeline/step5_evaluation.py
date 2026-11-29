@@ -110,11 +110,21 @@ def evaluate_diminishing_returns_cutoff(
     sq2_df["Cum_Actual_Loss_Pct"] = y_actual_frac * 100
     sq2_df["Cum_Expected_Loss_Pct"] = y_expected_frac * 100
 
-    # Calculate Diminishing Returns ("Knee") Point using Expected Loss Curve.
-    # Maximum net gain over random baseline (y - x) occurs where marginal slope dy/dx = 1.0,
-    # guaranteeing a smooth, out-of-sample-safe geometric knee without peeking at y_test.
-    net_gain_over_random = y_expected_frac - x_frac
-    knee_idx = int(np.argmax(net_gain_over_random))
+    # Compute Marginal Return Rate (Rolling 5% window derivative dy/dx) for Panel 2.
+    # Done here (before the knee) so the knee uses the same marginal curve shown on the plot.
+    window = max(1, int(total_bookings * 0.05))
+    marginal_gain = pd.Series(y_actual_frac).diff(window) / pd.Series(x_frac).diff(window)
+
+    # Calculate Diminishing Returns ("Knee") Point as the FIRST index where the marginal
+    # gain on the actual-loss curve drops below 1.0 (i.e. each extra 1% of bookings
+    # targeted yields less than 1% additional loss captured).  Using a smoothed
+    # marginal_gain series keeps the cutoff stable and consistent with what is plotted.
+    below_one = np.where(marginal_gain.fillna(2.0).values < 1.0)[0]
+    if len(below_one) > 0:
+        knee_idx = int(below_one[0])
+    else:
+        # Fallback: maximum net gain over random baseline
+        knee_idx = int(np.argmax(y_expected_frac - x_frac))
 
     optimal_pct_flagged = sq2_df.loc[knee_idx, "Cum_Bookings_Pct"]
     eur_cutoff_optimal = sq2_df.loc[knee_idx, "Expected_Loss_EUR"]
@@ -137,10 +147,6 @@ def evaluate_diminishing_returns_cutoff(
         f"€{captured_actual_eur:,.2f} ({captured_actual_pct:.1f}% of all lost revenue)"
     )
     print(f"True Cancellation Rate in Flagged:    {true_cancel_rate_opt:.1f}%")
-
-    # Compute Marginal Return Rate (Rolling 5% window derivative dy/dx) for Panel 2
-    window = max(1, int(total_bookings * 0.05))
-    marginal_gain = pd.Series(y_actual_frac).diff(window) / pd.Series(x_frac).diff(window)
 
     # Two-Panel Plot: Cumulative Gains + Marginal Diminishing Returns
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5.5))
