@@ -1,3 +1,7 @@
+#Original logic written by Naoufal: feature engineering (engineer_features), one-hot encoding
+#(encode_features) and min max scaling. Restructuring into functions, docstrings, imports/paths,
+#correlation charts and the grouped split (compute_feature_groups, StratifiedGroupKFold)
+#added by Daniel (AI assisted).
 #one hot encoding used this tutorial: https://www.youtube.com/watch?v=rsyrZnZ8J2o
 """Step 2: Data Preparation.
 
@@ -64,6 +68,9 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
         prepared["no_of_previous_cancellations"]
         + prepared["no_of_previous_bookings_not_canceled"]
     )
+    #AI assisted, added by naoufal, checking for zero nights and impossible date
+    print("Zero-night stays:", (prepared["total_nights"] == 0).sum())
+    print("Impossible dates (29 Feb 2018):", ((prepared["arrival_year"] == 2018) & (prepared["arrival_month"] == 2) & (prepared["arrival_date"] == 29)).sum())
     return prepared
 
 
