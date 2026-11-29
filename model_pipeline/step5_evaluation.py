@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+# Import FIGURES_DIR from step1 so evaluation charts save into output/figures/
 from step1_data_understanding import FIGURES_DIR
 from step2_data_preparation import PREPARED_DATA_PATH
 from step3_data_modeling import TRAINED_MODELS_PATH
@@ -243,6 +244,7 @@ def evaluate_diminishing_returns_cutoff(
         ax.spines["right"].set_visible(False)
 
     plt.tight_layout()
+    # Ensure output/figures/ exists before saving the diminishing-returns chart
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     fig.savefig(
         FIGURES_DIR / "subquestion2_diminishing_returns.png",

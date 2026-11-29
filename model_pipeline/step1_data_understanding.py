@@ -13,6 +13,8 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 
+# Resolve paths relative to the repository root (one level above model_pipeline/)
+# so data inputs and generated outputs stay organized in dedicated folders.
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_PATH = PROJECT_DIR / "data" / "Hotel Reservations.csv"
 OUTPUT_DIR = PROJECT_DIR / "output"
@@ -92,6 +94,7 @@ def plot_exploratory_charts(df: pd.DataFrame, show_plots: bool = True) -> None:
     ax.set_title("Class Imbalance of Booking Cancellations")
     ax.set_xlabel("Cancelled (0 or 1)")
     ax.grid(False)
+    # Ensure output/figures exists before saving the plot
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     fig.savefig(FIGURES_DIR / "class_label_distribution.png")
     if show_plots:
@@ -139,6 +142,8 @@ def plot_exploratory_charts(df: pd.DataFrame, show_plots: bool = True) -> None:
         show_plots=show_plots,
     )
 
+    # Plot numerical correlation heatmap inside plot_exploratory_charts so it receives
+    # eda_df (with booking_status already mapped to 0/1) rather than running at import time.
     plot_correlation_matrix(df, show_plots=show_plots)
 
 #Code written by Naoufal, edited by Daniel for better visualization for the report using LLM
@@ -159,6 +164,7 @@ def plot_correlation_matrix(df: pd.DataFrame, show_plots: bool = True) -> None:
     ]
     correlation_matrix = df[numerical_cols].corr()
 
+    # Use rc_context instead of mutating global rcParams so later scripts keep their font styling
     with plt.rc_context({"font.size": 12}):
         fig, ax = plt.subplots(figsize=(10, 8))
         sns.heatmap(
@@ -175,6 +181,7 @@ def plot_correlation_matrix(df: pd.DataFrame, show_plots: bool = True) -> None:
         )
         ax.set_title("Correlation Matrix of Numerical Features")
         plt.tight_layout()
+        # Save heatmap into output/figures/ and close figure to avoid leaking state
         FIGURES_DIR.mkdir(parents=True, exist_ok=True)
         fig.savefig(FIGURES_DIR / "correlation_matrix.png", dpi=300, bbox_inches="tight")
         if show_plots:

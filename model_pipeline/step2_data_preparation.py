@@ -13,9 +13,11 @@ from typing import Any
 import joblib
 import matplotlib.pyplot as plt
 import pandas as pd
-from sklearn.model_selection import train_test_split
+# StratifiedGroupKFold keeps duplicate/group bookings together while balancing classes
+from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.preprocessing import MinMaxScaler, OneHotEncoder
 
+# Import shared output/data directories from step1 so all pipeline stages use output/
 from step1_data_understanding import (
     ARTIFACTS_DIR,
     DATA_PATH,
@@ -132,6 +134,7 @@ def _plot_correlation_bar(
     ax.spines["right"].set_visible(False)
 
     plt.tight_layout()
+    # Save correlation charts into output/figures/
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     fig.savefig(FIGURES_DIR / output_filename, dpi=300, bbox_inches="tight")
     if show_plots:
@@ -165,33 +168,70 @@ def plot_feature_correlations(ohe_df: pd.DataFrame, show_plots: bool = True) -> 
     )
 
 
+def compute_feature_groups(X: pd.DataFrame) -> pd.Series:
+    """Assign a shared group ID to rows with identical feature values (duplicate bookings)."""
+    # Group by all feature columns so duplicate bookings (e.g., group reservations without
+    # Booking_ID) receive the exact same integer ID and are never split across train and test.
+    return pd.Series(
+        X.groupby(list(X.columns), sort=False, dropna=False).ngroup(),
+        index=X.index,
+        name="group_id",
+    )
+
+
 def split_and_scale(
     ohe_df: pd.DataFrame,
     test_size: float = 0.25,
     random_state: int = 87,
 ) -> dict[str, Any]:
-    """Split features/target into train/test sets and apply MinMaxScaler fit on train only."""
+    """Split into grouped, stratified train/test sets and apply MinMaxScaler fit on train only."""
     X = ohe_df.drop(columns=["booking_status"])
     y = ohe_df["booking_status"]
+    # Build group IDs from feature values only (excluding target) to prevent data leakage
+    groups = compute_feature_groups(X)
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=test_size, random_state=random_state
+    # Use StratifiedGroupKFold instead of random train_test_split:
+    # - Group constraint: identical bookings go together to either train or test (no leakage).
+    # - Stratification: preserves the ~32.8% cancellation rate in both sets.
+    # n_splits=4 for test_size=0.25 gives ~75% train / ~25% test.
+    n_splits = max(2, round(1 / test_size))
+    sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+    train_idx, test_idx = next(sgkf.split(X, y, groups))
+
+    X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
+    y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
+    groups_train = groups.iloc[train_idx]
+    groups_test = groups.iloc[test_idx]
+
+    # Verify zero feature-group overlap between train and test splits
+    overlap_count = len(set(groups_train) & set(groups_test))
+    print(
+        f"\n=== Grouped Stratified Split (n_splits={n_splits}) ===\n"
+        f"Train: {len(X_train):,} rows ({y_train.mean():.2%} canceled) | "
+        f"Test: {len(X_test):,} rows ({y_test.mean():.2%} canceled) | "
+        f"Shared feature groups: {overlap_count}"
     )
 
     # Save unscaled booking values (in Euros) before scaling X_test for financial evaluation
     test_booking_value = X_test["total_booking_value"].copy()
 
+    # Fit MinMaxScaler on training data only for final model training & hold-out test evaluation
     scaler = MinMaxScaler().set_output(transform="pandas")
     scaler.fit(X_train)
 
     X_train_scaled = scaler.transform(X_train)
     X_test_scaled = scaler.transform(X_test)
 
+    # Also return X_train_unscaled and group IDs so Step 3 CV and Step 4 learning curves
+    # can fit MinMaxScaler strictly inside each CV fold and keep duplicate groups together.
     return {
         "X_train": X_train_scaled,
         "X_test": X_test_scaled,
+        "X_train_unscaled": X_train,
         "y_train": y_train,
         "y_test": y_test,
+        "groups_train": groups_train,
+        "groups_test": groups_test,
         "test_booking_value": test_booking_value,
         "scaler": scaler,
     }
