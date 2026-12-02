@@ -1,3 +1,4 @@
+#CLAUDE WRITTEN
 # %% Load the data
 import pandas as pd                                                           # tables
 import matplotlib.pyplot as plt                                               # charts
