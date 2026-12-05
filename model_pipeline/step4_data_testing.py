@@ -22,6 +22,7 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
     roc_auc_score,
+    average_precision_score, #added by Naoufal (AI-assisted): for PR-AUC
 )
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.preprocessing import MinMaxScaler
@@ -57,11 +58,12 @@ def test_models(
             "recall": recall_score(y_test, preds),
             "f1": f1_score(y_test, preds),
             "roc_auc": roc_auc_score(y_test, probas),
+            "pr_auc": average_precision_score(y_test, probas), #added by Naoufal (AI-assisted): PR-AUC on test set
         }
         print(
             f"{name:20s} | Acc: {metrics['accuracy']:.4f} | "
             f"Prec: {metrics['precision']:.4f} | Rec: {metrics['recall']:.4f} | "
-            f"F1: {metrics['f1']:.4f} | AUC: {metrics['roc_auc']:.4f}"
+            f"F1: {metrics['f1']:.4f} | AUC: {metrics['roc_auc']:.4f} | PR-AUC: {metrics['pr_auc']:.4f}" #added by Naoufal (AI-assisted): PR-AUC column
         )
 
         results[name] = {
