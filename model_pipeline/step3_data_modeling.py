@@ -16,6 +16,7 @@ import joblib
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.neighbors import KNeighborsClassifier #added by Naoufal (AI-assisted): k-NN as extra model
 # StratifiedGroupKFold keeps duplicate/group bookings together in the same fold;
 # make_pipeline + MinMaxScaler ensures scaling is fit strictly inside each CV fold.
 from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold, cross_validate
@@ -38,6 +39,7 @@ CV_SCORING = {
     "recall": "recall",
     "f1": "f1",
     "roc_auc": "roc_auc",
+    "pr_auc": "average_precision", #added by Naoufal (AI-assisted): PR-AUC as extra metric
 }
 
 
@@ -107,6 +109,8 @@ def _build_estimators(random_state: int = 87) -> dict[str, Any]:
             class_weight="balanced",
             random_state=random_state,
         ),
+        "k-NN": KNeighborsClassifier(n_neighbors=15), #added by Naoufal (AI-assisted): k-NN, classifies a booking by its 15 most similar bookings
+
     }
 
 
@@ -124,7 +128,8 @@ def print_cv_summary(
             f"Prec: {summary['precision']['mean']:.4f}±{summary['precision']['std']:.4f} | "
             f"Rec: {summary['recall']['mean']:.4f}±{summary['recall']['std']:.4f} | "
             f"F1: {summary['f1']['mean']:.4f}±{summary['f1']['std']:.4f} | "
-            f"AUC: {summary['roc_auc']['mean']:.4f}±{summary['roc_auc']['std']:.4f}"
+            f"AUC: {summary['roc_auc']['mean']:.4f}±{summary['roc_auc']['std']:.4f} | "
+            f"PR-AUC: {summary['pr_auc']['mean']:.4f}±{summary['pr_auc']['std']:.4f}" #added by Naoufal (AI-assisted): PR-AUC column
         )
 
 
